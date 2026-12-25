@@ -70,8 +70,8 @@ jobs:
               "android.sdk_path": "/usr/local/lib/android/sdk",
               "android.ndk_path": "/usr/local/lib/android/sdk/ndk/27.3.13750724",
               "android.api": "35",
-              "android.minapi": "23",
-              "android.ndk_api": "23",
+              "android.minapi": "24",
+              "android.ndk_api": "24",
               "android.skip_update": "True",
               "android.accept_sdk_license": "True"
           }
