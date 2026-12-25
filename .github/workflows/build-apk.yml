@@ -32,6 +32,11 @@ jobs:
           python3 -m pip install --user buildozer cython==0.29.36
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      - name: Accept Android licenses
+        run: |
+          mkdir -p "$HOME/.buildozer/android/platform"
+          yes | "$HOME/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
       - name: Build APK
         run: buildozer android debug
 
