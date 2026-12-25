@@ -1,47 +1,88 @@
-
-name: Build WILDLANDS APK
+name: Build Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   build:
     runs-on: ubuntu-22.04
-    env:
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/27.3.13750724
-      ANDROID_NDK_ROOT: /usr/local/lib/android/sdk/ndk/27.3.13750724
-      P4A_RELEASE: "1"
 
     steps:
-      - name: Checkout
+      - name: Download repository
         uses: actions/checkout@v4
 
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
-      - name: Install Android SDK packages
+      - name: Prepare Android SDK
+        shell: bash
         run: |
-          yes | sudo /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses
-          sudo /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-33" "build-tools;34.0.0"
+          echo "ANDROID_HOME=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=/usr/local/lib/android/sdk" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=/usr/local/lib/android/sdk/ndk/27.3.13750724" >> $GITHUB_ENV
+          echo "ANDROIDNDK=/usr/local/lib/android/sdk/ndk/27.3.13750724" >> $GITHUB_ENV
+          echo "ANDROIDSDK=/usr/local/lib/android/sdk" >> $GITHUB_ENV
 
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git zip unzip python3-pip python3-venv build-essential autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev
+          SDK=/usr/local/lib/android/sdk
+
+          mkdir -p "$SDK/tools/bin"
+          ln -sf "$SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK/tools/bin/sdkmanager"
+
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" --licenses
+
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.1"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
 
       - name: Install Buildozer
         run: |
-          python3 -m pip install --user --upgrade pip
-          python3 -m pip install --user buildozer cython==0.29.36
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          pip install --upgrade pip
+          pip install buildozer cython==0.29.36
+
+      - name: Configure Buildozer
+        run: |
+          python - <<'PY'
+          import configparser
+
+          path = "buildozer.spec"
+          config = configparser.ConfigParser()
+          config.read(path)
+
+          if not config.has_section("app"):
+              raise SystemExit("Section [app] not found in buildozer.spec")
+
+          settings = {
+              "android.sdk_path": "/usr/local/lib/android/sdk",
+              "android.ndk_path": "/usr/local/lib/android/sdk/ndk/27.3.13750724",
+              "android.api": "35",
+              "android.minapi": "23",
+              "android.ndk_api": "23",
+              "android.skip_update": "True",
+              "android.accept_sdk_license": "True"
+          }
+
+          for key, value in settings.items():
+              config.set("app", key, value)
+
+          with open(path, "w") as file:
+              config.write(file)
+          PY
 
       - name: Build APK
-        run: buildozer android debug
+        run: |
+          buildozer android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
